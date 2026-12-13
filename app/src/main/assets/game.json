@@ -1,0 +1,8 @@
+{
+  "name": "Obsessed Night Shift",
+  "exePath": "/storage/emulated/0/Download/Obsessed Night Shift/GameName.exe",
+  "screenSize": "640x480",
+  "graphicsDriver": "turnip",
+  "dxwrapper": "dxvk",
+  "box64Preset": "INTERMEDIATE"
+}

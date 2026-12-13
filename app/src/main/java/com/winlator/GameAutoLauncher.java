@@ -1,0 +1,76 @@
+package com.winlator;
+
+import android.content.Intent;
+
+import com.winlator.container.Container;
+import com.winlator.container.ContainerManager;
+import com.winlator.core.AppUtils;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.InputStream;
+
+/**
+ * Starts one specific game automatically when the app opens.
+ * Settings come from assets/game.json. If that file is missing or exePath is empty,
+ * the app behaves like normal Winlator.
+ */
+public abstract class GameAutoLauncher {
+    private static JSONObject loadConfig(MainActivity activity) {
+        try (InputStream in = activity.getAssets().open("game.json")) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int length;
+            while ((length = in.read(buffer)) != -1) out.write(buffer, 0, length);
+            return new JSONObject(out.toString("UTF-8"));
+        }
+        catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static void run(final MainActivity activity) {
+        final JSONObject config = loadConfig(activity);
+        if (config == null) return;
+
+        final String exePath = config.optString("exePath", "");
+        if (exePath.isEmpty()) return;
+        if (!new File(exePath).isFile()) {
+            AppUtils.showToast(activity, "Game file not found: "+exePath);
+            return;
+        }
+
+        final ContainerManager manager = new ContainerManager(activity);
+        final String name = config.optString("name", "Game");
+        for (Container existing : manager.getContainers()) {
+            if (name.equals(existing.getName())) {
+                launch(activity, existing, exePath);
+                return;
+            }
+        }
+
+        try {
+            JSONObject data = new JSONObject();
+            data.put("name", name);
+            data.put("screenSize", config.optString("screenSize", "640x480"));
+            data.put("graphicsDriver", config.optString("graphicsDriver", "turnip"));
+            data.put("dxwrapper", config.optString("dxwrapper", "dxvk"));
+            data.put("box64Preset", config.optString("box64Preset", "INTERMEDIATE"));
+
+            manager.createContainerAsync(data, (created) -> {
+                if (created != null) launch(activity, created, exePath);
+                else AppUtils.showToast(activity, "Unable to create the game container");
+            });
+        }
+        catch (Exception e) {}
+    }
+
+    private static void launch(MainActivity activity, Container container, String exePath) {
+        Intent intent = new Intent(activity, XServerDisplayActivity.class);
+        intent.putExtra("container_id", container.id);
+        intent.putExtra("exec_path", exePath);
+        activity.startActivity(intent);
+    }
+}

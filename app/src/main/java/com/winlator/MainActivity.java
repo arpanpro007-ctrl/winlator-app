@@ -79,12 +79,21 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_menu);
             onNavigationItemSelected(navigationView.getMenu().findItem(menuItemId));
             navigationView.setCheckedItem(menuItemId);
-            if (!requestAppPermissions()) RootFSInstaller.installIfNeeded(this);
+            if (!requestAppPermissions()) installRootFSAndStartGame();
 
             int containerId = intent.getIntExtra("container_id", 0);
             String startPath = intent.getStringExtra("start_path");
             if (containerId > 0 && startPath != null) {
                 showFragment(new ContainerFileManagerFragment(containerId, startPath));
+            }
+
+            String launchShortcutPath = intent.getStringExtra("launch_shortcut_path");
+            int launchContainerId = intent.getIntExtra("launch_container_id", 0);
+            if (launchShortcutPath != null && launchContainerId > 0 && savedInstanceState == null) {
+                Intent runIntent = new Intent(this, XServerDisplayActivity.class);
+                runIntent.putExtra("container_id", launchContainerId);
+                runIntent.putExtra("shortcut_path", launchShortcutPath);
+                startActivity(runIntent);
             }
         }
     }
@@ -94,12 +103,18 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         super.attachBaseContext(LocaleHelper.setSystemLocale(newBase));
     }
 
+    private void installRootFSAndStartGame() {
+        RootFSInstaller.installIfNeeded(this);
+        com.winlator.xenvironment.RootFS rootFS = com.winlator.xenvironment.RootFS.find(this);
+        if (rootFS.isValid() && rootFS.getVersion() >= RootFSInstaller.LATEST_VERSION) GameAutoLauncher.run(this);
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PERMISSION_WRITE_EXTERNAL_STORAGE_REQUEST_CODE) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                RootFSInstaller.installIfNeeded(this);
+                installRootFSAndStartGame();
             }
             else finish();
         }

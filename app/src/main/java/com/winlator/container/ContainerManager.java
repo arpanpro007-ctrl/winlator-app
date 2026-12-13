@@ -50,18 +50,25 @@ public class ContainerManager {
                 for (File file : files) {
                     if (file.isDirectory()) {
                         if (file.getName().startsWith(RootFS.USER+"-")) {
-                            Container container = new Container(Integer.parseInt(file.getName().replace(RootFS.USER+"-", "")));
-                            container.setRootDir(new File(homeDir, RootFS.USER+"-"+container.id));
-                            JSONObject data = new JSONObject(FileUtils.readString(container.getConfigFile()));
-                            container.loadData(data);
-                            containers.add(container);
-                            maxContainerId = Math.max(maxContainerId, container.id);
+                            try {
+                                Container container = new Container(Integer.parseInt(file.getName().replace(RootFS.USER+"-", "")));
+                                container.setRootDir(new File(homeDir, RootFS.USER+"-"+container.id));
+                                maxContainerId = Math.max(maxContainerId, container.id);
+
+                                // a half-created container has no config file yet: skip it instead of crashing
+                                if (!container.getConfigFile().isFile()) continue;
+
+                                JSONObject data = new JSONObject(FileUtils.readString(container.getConfigFile()));
+                                container.loadData(data);
+                                containers.add(container);
+                            }
+                            catch (Exception e) {}
                         }
                     }
                 }
             }
         }
-        catch (JSONException e) {}
+        catch (Exception e) {}
     }
 
     public void activateContainer(Container container) {

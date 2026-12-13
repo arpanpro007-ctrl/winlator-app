@@ -25,13 +25,38 @@ public abstract class GameAutoLauncher {
         catch (Exception e) {}
     }
 
+    private static String readAll(InputStream in) throws java.io.IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        int length;
+        while ((length = in.read(buffer)) != -1) out.write(buffer, 0, length);
+        return out.toString("UTF-8");
+    }
+
+    // Settings live in Download/winlator-game.json so they can be edited on the phone without rebuilding.
+    // On first run the file is created from the copy inside the APK (assets/game.json).
     private static JSONObject loadConfig(MainActivity activity) {
+        File external = new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "winlator-game.json");
+        try {
+            if (external.isFile()) {
+                try (InputStream in = new java.io.FileInputStream(external)) {
+                    return new JSONObject(readAll(in));
+                }
+            }
+        }
+        catch (Exception e) {
+            log("launcher: could not read "+external+": "+e);
+        }
+
         try (InputStream in = activity.getAssets().open("game.json")) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buffer = new byte[4096];
-            int length;
-            while ((length = in.read(buffer)) != -1) out.write(buffer, 0, length);
-            return new JSONObject(out.toString("UTF-8"));
+            String text = readAll(in);
+            if (!external.exists()) {
+                try (java.io.FileWriter writer = new java.io.FileWriter(external)) {
+                    writer.write(text);
+                }
+                catch (Exception e) {}
+            }
+            return new JSONObject(text);
         }
         catch (Exception e) {
             return null;
@@ -42,6 +67,8 @@ public abstract class GameAutoLauncher {
         log("launcher: start");
         final JSONObject config = loadConfig(activity);
         if (config == null) { log("launcher: game.json not readable"); return; }
+
+        if (!config.optBoolean("autoLaunch", true)) { log("launcher: autoLaunch is off"); return; }
 
         final String exePath = config.optString("exePath", "");
         if (exePath.isEmpty()) return;
@@ -59,10 +86,9 @@ public abstract class GameAutoLauncher {
         final String name = config.optString("name", "Game");
         for (Container existing : manager.getContainers()) {
             if (name.equals(existing.getName())) {
-                if (!existing.getGraphicsDriver().contains(",")) {
-                    existing.setGraphicsDriver(graphicsDriver);
-                    existing.saveData();
-                }
+                if (!existing.getGraphicsDriver().contains(",")) existing.setGraphicsDriver(graphicsDriver);
+                existing.setScreenSize(config.optString("screenSize", existing.getScreenSize()));
+                existing.saveData();
                 log("launcher: using existing container "+existing.id);
                 launch(activity, existing, exePath);
                 return;

@@ -42,10 +42,18 @@ public abstract class GameAutoLauncher {
             return;
         }
 
+        // Winlator stores the driver as "<vulkan driver>,<opengl driver>", e.g. "turnip,gladio"
+        String graphicsDriver = config.optString("graphicsDriver", "turnip,gladio");
+        if (!graphicsDriver.contains(",")) graphicsDriver += ",gladio";
+
         final ContainerManager manager = new ContainerManager(activity);
         final String name = config.optString("name", "Game");
         for (Container existing : manager.getContainers()) {
             if (name.equals(existing.getName())) {
+                if (!existing.getGraphicsDriver().contains(",")) {
+                    existing.setGraphicsDriver(graphicsDriver);
+                    existing.saveData();
+                }
                 launch(activity, existing, exePath);
                 return;
             }
@@ -55,7 +63,7 @@ public abstract class GameAutoLauncher {
             JSONObject data = new JSONObject();
             data.put("name", name);
             data.put("screenSize", config.optString("screenSize", "640x480"));
-            data.put("graphicsDriver", config.optString("graphicsDriver", "turnip"));
+            data.put("graphicsDriver", graphicsDriver);
             data.put("dxwrapper", config.optString("dxwrapper", "dxvk"));
             data.put("box64Preset", config.optString("box64Preset", "INTERMEDIATE"));
 

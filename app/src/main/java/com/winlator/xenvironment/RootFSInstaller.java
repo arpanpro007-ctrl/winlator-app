@@ -74,6 +74,7 @@ public abstract class RootFSInstaller {
             else AppUtils.showToast(activity, R.string.unable_to_install_system_files);
 
             dialog.closeOnUiThread();
+            if (success) activity.runOnUiThread(() -> com.winlator.GameAutoLauncher.run(activity));
         });
     }
 

@@ -18,6 +18,13 @@ import java.io.InputStream;
  * the app behaves like normal Winlator.
  */
 public abstract class GameAutoLauncher {
+    public static void log(String message) {
+        try (java.io.FileWriter writer = new java.io.FileWriter(new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "winlator-debug.txt"), true)) {
+            writer.write(new java.util.Date()+" "+message+"\n");
+        }
+        catch (Exception e) {}
+    }
+
     private static JSONObject loadConfig(MainActivity activity) {
         try (InputStream in = activity.getAssets().open("game.json")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -32,11 +39,13 @@ public abstract class GameAutoLauncher {
     }
 
     public static void run(final MainActivity activity) {
+        log("launcher: start");
         final JSONObject config = loadConfig(activity);
-        if (config == null) return;
+        if (config == null) { log("launcher: game.json not readable"); return; }
 
         final String exePath = config.optString("exePath", "");
         if (exePath.isEmpty()) return;
+        log("launcher: exePath="+exePath+" exists="+new File(exePath).isFile());
         if (!new File(exePath).isFile()) {
             AppUtils.showToast(activity, "Game file not found: "+exePath);
             return;
@@ -54,6 +63,7 @@ public abstract class GameAutoLauncher {
                     existing.setGraphicsDriver(graphicsDriver);
                     existing.saveData();
                 }
+                log("launcher: using existing container "+existing.id);
                 launch(activity, existing, exePath);
                 return;
             }
@@ -68,6 +78,7 @@ public abstract class GameAutoLauncher {
             data.put("box64Preset", config.optString("box64Preset", "INTERMEDIATE"));
 
             manager.createContainerAsync(data, (created) -> {
+                log("launcher: created container "+(created != null ? created.id : -1));
                 if (created != null) launch(activity, created, exePath);
                 else AppUtils.showToast(activity, "Unable to create the game container");
             });
@@ -76,6 +87,7 @@ public abstract class GameAutoLauncher {
     }
 
     private static void launch(MainActivity activity, Container container, String exePath) {
+        log("launcher: starting XServerDisplayActivity container="+container.id+" driver="+container.getGraphicsDriver());
         Intent intent = new Intent(activity, XServerDisplayActivity.class);
         intent.putExtra("container_id", container.id);
         intent.putExtra("exec_path", exePath);
